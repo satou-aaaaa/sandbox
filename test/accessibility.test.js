@@ -43,6 +43,7 @@ import { renderNouchiTenyoFormPage } from "../src/web/nouchiTenyoFormPage.js";
 import { renderInshokutenEigyoFormPage } from "../src/web/inshokutenEigyoFormPage.js";
 import { renderSanpaiFormPage } from "../src/web/sanpaiFormPage.js";
 import { renderMinpakuFormPage } from "../src/web/minpakuFormPage.js";
+import { renderKeieiJikoShinsaFormPage } from "../src/web/keieiJikoShinsaFormPage.js";
 import { renderResultPage } from "../src/web/resultPage.js";
 import { renderReminderPage } from "../src/web/reminderPage.js";
 import { renderDraftsPage } from "../src/web/draftsPage.js";
@@ -149,6 +150,13 @@ test("renderSanpaiFormPage: アクセシビリティ違反が無い（産業廃�
 test("renderMinpakuFormPage: アクセシビリティ違反が無い（住宅宿泊事業（民泊）届出インテイクフォーム。初期状態）", async () => {
   const results = await runAxe(renderMinpakuFormPage());
   assert.equal(results.violations.length, 0, formatViolations(results));
+});
+
+test("renderKeieiJikoShinsaFormPage: アクセシビリティ違反が無い（経営事項審査インテイクフォーム。初期状態・選択肢あり）", async () => {
+  for (const clientNames of [[], ["サンプル建設株式会社"]]) {
+    const results = await runAxe(renderKeieiJikoShinsaFormPage({ clientNames }));
+    assert.equal(results.violations.length, 0, formatViolations(results));
+  }
 });
 
 test("renderResultPage: アクセシビリティ違反が無い（判定結果画面。合格・不合格の両方）", async () => {

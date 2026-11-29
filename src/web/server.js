@@ -61,6 +61,10 @@ import { evaluateMinpakuEligibility, formatMinpakuEligibilityReport } from "../l
 import { writeTodokedeshoDocx as writeMinpakuTodokedeshoDocx } from "../licenses/minpaku/documents/todokedesho.js";
 import { writeSeiyakushoDocx as writeMinpakuSeiyakushoDocx } from "../licenses/minpaku/documents/seiyakusho.js";
 import { writeChecklistDocx as writeMinpakuChecklistDocx } from "../licenses/minpaku/documents/checklist.js";
+import { evaluateKeieiJikoShinsaReadiness, formatKeieiJikoShinsaReport } from "../licenses/keiei-jiko-shinsa/eligibility/engine.js";
+import { writeKeieikiboHyoukaDocx } from "../licenses/keiei-jiko-shinsa/documents/keieikiboHyouka.js";
+import { writeKeieijoukyouBunsekiDocx } from "../licenses/keiei-jiko-shinsa/documents/keieijoukyouBunseki.js";
+import { writeChecklistDocx as writeKeieiJikoShinsaChecklistDocx } from "../licenses/keiei-jiko-shinsa/documents/checklist.js";
 import { loadClients, DEFAULT_CLIENTS_PATH } from "../core/reminders/clientStore.js";
 import {
   buildReminderDigest,
@@ -76,6 +80,7 @@ import { renderNouchiTenyoFormPage } from "./nouchiTenyoFormPage.js";
 import { renderInshokutenEigyoFormPage } from "./inshokutenEigyoFormPage.js";
 import { renderSanpaiFormPage } from "./sanpaiFormPage.js";
 import { renderMinpakuFormPage } from "./minpakuFormPage.js";
+import { renderKeieiJikoShinsaFormPage } from "./keieiJikoShinsaFormPage.js";
 import { renderResultPage } from "./resultPage.js";
 import { renderReminderPage } from "./reminderPage.js";
 import { renderDraftsPage } from "./draftsPage.js";
@@ -171,6 +176,41 @@ const MINPAKU_DOCUMENT_TARGETS = [
     write: (profile, outPath) => writeMinpakuChecklistDocx(profile.requiredDocuments, outPath),
   },
 ];
+
+/**
+ * 経営事項審査（経審）の様式生成モジュールの一覧（DOCUMENT_TARGETS参照。#293）。
+ * 必要書類チェックリストは固定の一覧を出力するため、profileを使わない。
+ */
+const KEIEI_JIKO_SHINSA_DOCUMENT_TARGETS = [
+  { label: "経営規模等評価申請書", filename: "keieikibo-hyouka.docx", write: writeKeieikiboHyoukaDocx },
+  { label: "経営状況分析申請書", filename: "keieijoukyou-bunseki.docx", write: writeKeieijoukyouBunsekiDocx },
+  {
+    label: "必要書類チェックリスト",
+    filename: "checklist.docx",
+    /** @param {unknown} _profile @param {string} outPath */
+    write: (_profile, outPath) => writeKeieiJikoShinsaChecklistDocx(outPath),
+  },
+];
+
+/**
+ * 建設業許可を保有するクライアントか（経審の申請者の選択肢に出す対象。#293）。
+ * `checkKeieiJikoShinsaPrerequisite`と同じく、`licenseCategory`省略時は建設業許可として扱う。
+ * @param {import('../core/reminders/digest.js').ClientRecord} client
+ * @returns {boolean}
+ */
+function hasConstructionLicense(client) {
+  return (client.licenses ?? []).some((l) => (l.licenseCategory ?? "construction") === "construction");
+}
+
+/**
+ * 経審フォームの申請者の選択肢（建設業許可を保有する既存クライアント名）を読み込む。
+ * @param {string} clientsPath
+ * @returns {Promise<string[]>}
+ */
+async function loadKeieiJikoShinsaClientNames(clientsPath) {
+  const clients = await loadClients(clientsPath);
+  return clients.filter(hasConstructionLicense).map((c) => c.clientName);
+}
 
 /**
  * 指定した様式生成モジュール一覧（targets）に沿って、profileから
@@ -309,7 +349,8 @@ async function serveDownload(req, res, outDir) {
  * （#73。`/drafts`・`/drafts/<id>` が種別を問わず同じ一覧・保存先を
  * 共有するための振り分け）。
  * @param {import('./draftStore.js').DraftLicenseCategory} licenseCategory
- * @param {{ profile?: import('./draftStore.js').DraftRecord["profile"], draftId?: string, savedNotice?: boolean }} options
+ * @param {{ profile?: import('./draftStore.js').DraftRecord["profile"], draftId?: string, savedNotice?: boolean, clientNames?: string[] }} options
+ *   `clientNames`は経審フォームの申請者の選択肢（他の種別のフォームは使わない）
  * @returns {string}
  */
 function renderDraftFormPage(licenseCategory, options) {
@@ -322,6 +363,7 @@ function renderDraftFormPage(licenseCategory, options) {
   if (licenseCategory === "inshokuten-eigyo") return renderInshokutenEigyoFormPage(anyOptions);
   if (licenseCategory === "sanpai") return renderSanpaiFormPage(anyOptions);
   if (licenseCategory === "minpaku") return renderMinpakuFormPage(anyOptions);
+  if (licenseCategory === "keiei-jiko-shinsa") return renderKeieiJikoShinsaFormPage(anyOptions);
   return renderFormPage(anyOptions);
 }
 
@@ -420,7 +462,12 @@ export function createServer({
         respondHtml(
           res,
           200,
-          renderDraftFormPage(getDraftLicenseCategory(record), { profile: record.profile, draftId: record.id, savedNotice: true })
+          renderDraftFormPage(getDraftLicenseCategory(record), {
+            profile: record.profile,
+            draftId: record.id,
+            savedNotice: true,
+            clientNames: await loadKeieiJikoShinsaClientNames(clientsPath),
+          })
         );
         return;
       }
@@ -439,7 +486,11 @@ export function createServer({
           respondHtml(res, 404, "<h1>Not Found</h1><p>指定の下書きが見つかりません。</p>");
           return;
         }
-        respondHtml(res, 200, renderDraftFormPage(getDraftLicenseCategory(draft), { profile: draft.profile, draftId: draft.id }));
+        respondHtml(res, 200, renderDraftFormPage(getDraftLicenseCategory(draft), {
+            profile: draft.profile,
+            draftId: draft.id,
+            clientNames: await loadKeieiJikoShinsaClientNames(clientsPath),
+          }));
         return;
       }
 
@@ -649,6 +700,53 @@ export function createServer({
             sessionId,
             judgmentLabels: { ok: "○ 準備が整っています（届出準備を進められます）", ng: "× 未充足の項目があります" },
             formPath: "/minpaku",
+          })
+        );
+        return;
+      }
+
+      if (req.method === "GET" && url === "/keiei-jiko-shinsa") {
+        respondHtml(res, 200, renderKeieiJikoShinsaFormPage({ clientNames: await loadKeieiJikoShinsaClientNames(clientsPath) }));
+        return;
+      }
+
+      if (req.method === "POST" && url === "/keiei-jiko-shinsa/submit") {
+        const bodyText = await readRequestBody(req);
+        const params = new URLSearchParams(bodyText);
+        const profileJson = params.get("profileJson");
+        if (!profileJson) {
+          throw new Error("profileJson が送信されていません（フォームのJavaScriptが動作していない可能性があります）");
+        }
+        /** @type {import('../licenses/keiei-jiko-shinsa/eligibility/types.js').KeieiJikoShinsaApplicantProfile} */
+        const profile = JSON.parse(profileJson);
+
+        // 経審は建設業許可の保有が前提条件のため、申請者名と一致する既存クライアントの
+        // レコードを判定に渡す（docs/DESIGN_keiei-jiko-shinsa-core.md 4.1節）。
+        // 見つからなければ許可を持たないレコードとして渡し、前提条件の未充足として表示する。
+        const clients = await loadClients(clientsPath);
+        const clientRecord = clients.find((c) => c.clientName === profile.applicantName) ?? {
+          clientName: profile.applicantName,
+          licenses: [],
+        };
+
+        const result = evaluateKeieiJikoShinsaReadiness(profile, clientRecord);
+        const report = formatKeieiJikoShinsaReport(profile, result);
+
+        const sessionId = crypto.randomUUID();
+        const sessionDir = path.join(outDir, sessionId);
+        const files = await generateAllDocuments(KEIEI_JIKO_SHINSA_DOCUMENT_TARGETS, profile, sessionDir);
+
+        respondHtml(
+          res,
+          200,
+          renderResultPage({
+            profile,
+            result,
+            report,
+            files,
+            sessionId,
+            judgmentLabels: { ok: "○ 準備が整っています（申請準備を進められます）", ng: "× 未充足の項目があります" },
+            formPath: "/keiei-jiko-shinsa",
           })
         );
         return;

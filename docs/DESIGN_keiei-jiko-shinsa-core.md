@@ -489,6 +489,11 @@ CLIスクリプト・将来Webフォームで経審を扱う場合は、起動�
 前提とするため、実務上はほぼ必ず併用される）と
 `registerKeieiJikoShinsaLicense()`の両方を呼ぶこと。
 
+Webフォーム（`/keiei-jiko-shinsa`。2026年11月・#293で対応）は`src/web/keieiJikoShinsaFormPage.js`。
+`src/web/server.js`は読み込み時に両方の登録関数を呼んでいる。申請者は建設業許可を保有する
+既存クライアントから選ぶ形とし、サーバー側で`applicantName`と`clientName`が一致する
+`ClientRecord`を`evaluateKeieiJikoShinsaReadiness`へ渡す（4.1節）。判定は画面側では再実装しない。
+
 ## 6. 実装ステップ
 
 1. `eligibility/`（前提条件確認 → 入力完備性チェック → Y申請状況チェック

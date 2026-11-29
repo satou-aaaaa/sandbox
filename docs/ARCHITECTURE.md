@@ -153,6 +153,7 @@ M11（`docs/DESIGN_kobutsu-core.md`）で、許可種別に依存しない共通
 - `documents/keieikiboHyouka.js`（経営規模等評価申請書）・`keieijoukyouBunseki.js`（経営状況分析申請書）・`checklist.js`（必要書類チェックリスト） — 各様式のdocx自動生成
 - `reminders/annualCycleSchedule.js` — **年次反復型（第5のリマインドパターン）**。有効期限（施行規則で確認済み: 審査基準日から1年7ヶ月）を切らさないよう、直近の審査基準日から翌年の審査基準日を推定し、決算変更届提出期限・再受審推奨時期・現行結果の有効期限の3件を算出する
 - `index.js` — `registerKeieiJikoShinsaLicense()`でコアの`scheduleTypes.js`へ登録するエントリポイント
+- インテイクWebフォーム（`/keiei-jiko-shinsa`・`/keiei-jiko-shinsa/submit`）: **2026年11月実装済み**（#293）。`src/web/keieiJikoShinsaFormPage.js`。申請者は`data/clients.json`の建設業許可を保有するクライアントから選び（datalist）、サーバー側は`applicantName`と`clientName`が一致するクライアントレコードを`evaluateKeieiJikoShinsaReadiness`へ渡す（未登録なら許可なしとして前提条件が未充足になる）。下書き保存（`/drafts`）にも対応
 - 評点・総合評定値の計算、登録経営状況分析機関の選定支援は対象外（`docs/REQUIREMENTS_keiei-jiko-shinsa-core.md` 4.6節）
 
 ### 農地転用許可アドオン（`src/licenses/nouchi-tenyo/`。コアの7例目）
@@ -295,9 +296,9 @@ BtoB下請けポータル・会社設立サポートとも異なり、判定す�
 
 ### Web・共通
 
-- `src/web/server.js` — インテイク用の簡易Webフォーム（M3。建設業許可用の`/`・`/submit`に加え、古物商許可用の`/kobutsu`・`/kobutsu/submit`、農地転用許可用の`/nouchi-tenyo`・`/nouchi-tenyo/submit`を2026年9月追加、飲食店営業許可用の`/inshokuten-eigyo`・`/inshokuten-eigyo/submit`を2026年10月追加、産業廃棄物収集運搬業許可用の`/sanpai`・`/sanpai/submit`、住宅宿泊事業（民泊）届出用の`/minpaku`・`/minpaku/submit`を2026年11月追加。古物商許可は個人申請のみ対応〈`shinseisho.js`等の書類生成モジュールが法人の記載項目に対応していないため〉）＋リマインド表示・残日数フィルタ（`/reminders`、M7）＋下書き保存（`/drafts`。6許可種別共通。2026年9月・#73、飲食店営業許可は2026年10月・#290、産廃許可は2026年11月・#291、民泊届出は2026年11月・#292）＋CSVダウンロード（`/clients.csv`）。node:http のみで実装し、127.0.0.1のみで待受
-- `src/web/formPage.js`（建設業許可）・`kobutsuFormPage.js`（古物商許可。2026年9月追加）・`nouchiTenyoFormPage.js`（農地転用許可。2026年9月追加）・`inshokutenEigyoFormPage.js`（飲食店営業許可。2026年10月追加）・`sanpaiFormPage.js`（産業廃棄物収集運搬業許可。2026年11月追加）・`minpakuFormPage.js`（住宅宿泊事業（民泊）届出。2026年11月追加） — 各許可種別のインテイクフォーム画面。`resultPage.js`（判定結果画面）は`judgmentLabels`・`formPath`オプションで許可種別ごとの文言・戻り先リンクを差し替えられる設計とし、6つの許可種別すべてで共用する
-- `src/web/draftStore.js` — インテイクフォームの入力途中データを `data/drafts.json` へ読み書きするローカル永続化層（DB不使用）。`DraftRecord.licenseCategory`（"construction"/"kobutsu"/"nouchi-tenyo"/"inshokuten-eigyo"/"sanpai"/"minpaku"。省略時は"construction"扱い）で6許可種別を判別する（2026年9月・#73。同じ一覧に混在させても「続きから入力」が誤った種別のフォームを開くことはない）
+- `src/web/server.js` — インテイク用の簡易Webフォーム（M3。建設業許可用の`/`・`/submit`に加え、古物商許可用の`/kobutsu`・`/kobutsu/submit`、農地転用許可用の`/nouchi-tenyo`・`/nouchi-tenyo/submit`を2026年9月追加、飲食店営業許可用の`/inshokuten-eigyo`・`/inshokuten-eigyo/submit`を2026年10月追加、産業廃棄物収集運搬業許可用の`/sanpai`・`/sanpai/submit`、住宅宿泊事業（民泊）届出用の`/minpaku`・`/minpaku/submit`、経営事項審査用の`/keiei-jiko-shinsa`・`/keiei-jiko-shinsa/submit`を2026年11月追加。古物商許可は個人申請のみ対応〈`shinseisho.js`等の書類生成モジュールが法人の記載項目に対応していないため〉）＋リマインド表示・残日数フィルタ（`/reminders`、M7）＋下書き保存（`/drafts`。7許可種別共通。2026年9月・#73、飲食店営業許可は2026年10月・#290、産廃許可は2026年11月・#291、民泊届出は2026年11月・#292、経審は2026年11月・#293）＋CSVダウンロード（`/clients.csv`）。node:http のみで実装し、127.0.0.1のみで待受
+- `src/web/formPage.js`（建設業許可）・`kobutsuFormPage.js`（古物商許可。2026年9月追加）・`nouchiTenyoFormPage.js`（農地転用許可。2026年9月追加）・`inshokutenEigyoFormPage.js`（飲食店営業許可。2026年10月追加）・`sanpaiFormPage.js`（産業廃棄物収集運搬業許可。2026年11月追加）・`minpakuFormPage.js`（住宅宿泊事業（民泊）届出。2026年11月追加）・`keieiJikoShinsaFormPage.js`（経営事項審査。2026年11月追加） — 各許可種別のインテイクフォーム画面。`resultPage.js`（判定結果画面）は`judgmentLabels`・`formPath`オプションで許可種別ごとの文言・戻り先リンクを差し替えられる設計とし、7つの許可種別すべてで共用する
+- `src/web/draftStore.js` — インテイクフォームの入力途中データを `data/drafts.json` へ読み書きするローカル永続化層（DB不使用）。`DraftRecord.licenseCategory`（"construction"/"kobutsu"/"nouchi-tenyo"/"inshokuten-eigyo"/"sanpai"/"minpaku"/"keiei-jiko-shinsa"。省略時は"construction"扱い）で7許可種別を判別する（2026年9月・#73。同じ一覧に混在させても「続きから入力」が誤った種別のフォームを開くことはない）
 - `test/` — `node --test` で実行するユニットテスト（外部テストランナー不要）
 - `scripts/` — 動作確認用のサンプル実行スクリプト（`sampleProfile.js`・`sampleKobutsuProfile.js`が各許可種別共通のダミーデータ）
 
@@ -347,6 +348,8 @@ BtoB下請けポータル・会社設立サポートとも異なり、判定す�
   `/sanpai/submit`、下書き保存を含む。#291。親Issue #233 の着手順 2/6）
 - 住宅宿泊事業（民泊）届出のWebフォーム対応: **2026年11月実装済み**（`/minpaku`・
   `/minpaku/submit`、下書き保存を含む。#292。親Issue #233 の着手順 3/6）
+- 経営事項審査（経審）のWebフォーム対応: **2026年11月実装済み**（`/keiei-jiko-shinsa`・
+  `/keiei-jiko-shinsa/submit`、下書き保存を含む。#293。親Issue #233 の着手順 4/6）
 - `src/core/reminders/clientCsv.js`は各種`<種別>Detail`をCSV列としては
   意図的に持たせていない（`docs/DESIGN_kobutsu-core.md` 5.5節参照）。CSV
   エクスポートには`<種別>Detail`が含まれない（エクスポート→インポートの往復

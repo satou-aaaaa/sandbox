@@ -16,6 +16,7 @@ import { renderNouchiTenyoFormPage } from "../src/web/nouchiTenyoFormPage.js";
 import { renderInshokutenEigyoFormPage } from "../src/web/inshokutenEigyoFormPage.js";
 import { renderSanpaiFormPage } from "../src/web/sanpaiFormPage.js";
 import { renderMinpakuFormPage } from "../src/web/minpakuFormPage.js";
+import { renderKeieiJikoShinsaFormPage } from "../src/web/keieiJikoShinsaFormPage.js";
 import { REMINDER_RANGES } from "../src/core/reminders/digest.js";
 
 test("renderFormPage: errorを指定するとエラーメッセージ用のブロックを表示する", () => {
@@ -192,6 +193,33 @@ test("renderMinpakuFormPage: 欠格事由のチェック欄はMinpakuKekkakuInpu
   const { buildSampleMinpakuProfile } = await import("../scripts/sampleMinpakuProfile.js");
   const html = renderMinpakuFormPage();
   for (const key of Object.keys(buildSampleMinpakuProfile().kekkaku)) {
+    assert.match(html, new RegExp(`<input type="checkbox" id="${key}">`));
+  }
+});
+
+test("renderKeieiJikoShinsaFormPage: errorに含まれるHTMLタグをエスケープする", () => {
+  const html = renderKeieiJikoShinsaFormPage({ error: "<b>x</b>" });
+  assert.doesNotMatch(html, /<b>x<\/b>/);
+  assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/);
+});
+
+test("renderKeieiJikoShinsaFormPage: クライアント名はエスケープして選択肢に出す", () => {
+  const html = renderKeieiJikoShinsaFormPage({ clientNames: ['"><script>x</script>'] });
+  assert.doesNotMatch(html, /<script>x<\/script>/);
+  assert.match(html, /<option value="&quot;&gt;&lt;script&gt;x&lt;\/script&gt;"><\/option>/);
+});
+
+test("renderKeieiJikoShinsaFormPage: 下書きのprofile内の</script>はエスケープされ、スクリプトを閉じない", () => {
+  const html = renderKeieiJikoShinsaFormPage({ profile: /** @type {any} */ ({ applicantName: "</script><b>x</b>" }) });
+  assert.doesNotMatch(html, /<\/script><b>x<\/b>/);
+});
+
+test("renderKeieiJikoShinsaFormPage: Wのチェック欄はWInputのboolean項目（社会保険を除く）と一致する（ADR-0002）", async () => {
+  const { buildSampleKeieiJikoShinsaProfile } = await import("../scripts/sampleKeieiJikoShinsaProfile.js");
+  const html = renderKeieiJikoShinsaFormPage();
+  const w = buildSampleKeieiJikoShinsaProfile().w;
+  for (const [key, value] of Object.entries(w)) {
+    if (typeof value !== "boolean" || key === "isSocialInsuranceEnrolled") continue;
     assert.match(html, new RegExp(`<input type="checkbox" id="${key}">`));
   }
 });
