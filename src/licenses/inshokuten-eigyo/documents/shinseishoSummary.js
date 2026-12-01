@@ -14,13 +14,15 @@ import {
   writeDocxFile,
 } from "../../../core/documents/common.js";
 import { HACCP_CONTINUING_OBLIGATION_NOTICE } from "../eligibility/disclaimer.js";
+import { formatYen, kawagoeShokuhinFee } from "../../../core/jurisdictions/index.js";
 
 /**
  * @param {import('../eligibility/types.js').InshokutenApplicantProfile} profile
  * @returns {[string, string][]}
  */
 export function resolveShinseishoSummaryRows(profile) {
-  return [
+  /** @type {[string, string][]} */
+  const rows = [
     ["申請者（営業者）氏名", orNotEntered(profile.applicantName)],
     ["屋号", orNotEntered(profile.businessName)],
     ["営業所所在地", orNotEntered(profile.storeAddress)],
@@ -29,6 +31,14 @@ export function resolveShinseishoSummaryRows(profile) {
     ["資格の種別", orNotEntered(profile.sekininsha?.qualificationType)],
     ["開業予定日", orNotEntered(profile.plannedOpeningDateIso)],
   ];
+  // 川越市保健所の管轄なら、川越市の手数料を載せる（川越市「許可業種と手数料」
+  // https://www.city.kawagoe.saitama.jp/sangyo/b-shokuhin/1012381/1012389.html 。2026-12-01 確認）
+  if ((profile.municipalityName ?? "").includes("川越")) {
+    const shinki = kawagoeShokuhinFee("飲食店営業", "shinki");
+    const keizoku = kawagoeShokuhinFee("飲食店営業", "keizoku");
+    rows.push(["申請手数料（川越市保健所）", `新規 ${formatYen(shinki ?? null)} / 継続 ${formatYen(keizoku ?? null)}（提出前に保健所で確認）`]);
+  }
+  return rows;
 }
 
 /**

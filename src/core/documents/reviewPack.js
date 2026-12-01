@@ -7,6 +7,7 @@
  * これは下書き・確認用であり、押印・提出の判断と責任は登録行政書士本人にある（自動押印・自動提出はしない）。
  */
 import { Document, Paragraph, TextRun } from "docx";
+import { formatJurisdictionGuideLines } from "../jurisdictions/index.js";
 import {
   A4_PAGE_PROPERTIES,
   FONT,
@@ -28,6 +29,7 @@ import {
  * @property {{label: string, dueDateIso: string}[]} [deadlines] 関連する期限
  * @property {string[]} [documentLabels] 生成・準備した書類の名称
  * @property {string} generatedDateIso 作成日（YYYY-MM-DD）
+ * @property {string} [licenseCategory] 許可種別。指定すると地域の申請先・手数料の案内を載せる（docs/adr/0022-kawagoe-jurisdiction.md）
  */
 
 /** 押印・提出の前に、人が必ず確認する項目（許可種別に共通）。 */
@@ -59,6 +61,9 @@ export function resolveReviewPack(input) {
     deadlines,
     documentLabels: input.documentLabels ?? [],
     actionCount: unmet.length + warnings.length + consistency.length,
+    jurisdictionLines: input.licenseCategory
+      ? formatJurisdictionGuideLines(input.licenseCategory, { todayIso: input.generatedDateIso }).slice(1)
+      : [],
   };
 }
 
@@ -88,6 +93,7 @@ export function buildReviewPackDocument(input) {
           ...buildBulletList("入力内容の整合性の気づき（合否には影響しません）", r.consistency, { warning: true }),
           ...(r.deadlines.length > 0 ? [buildSubHeading("関連する期限"), buildHeaderedTable(["期限日", "内容"], r.deadlines)] : []),
           ...buildBulletList("生成・準備した書類", r.documentLabels),
+          ...buildBulletList("申請先と手数料（出典つき。提出前に窓口で確認）", r.jurisdictionLines),
           buildSubHeading("押印前の確認（人が行う）"),
           ...PRE_SEAL_CHECKLIST.map((item) => new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: `□ ${item}`, font: FONT, size: 20 })] })),
         ],

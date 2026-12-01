@@ -4,6 +4,7 @@ import { checkZaisanKiso } from "./rules/zaisanKiso.js";
 import { checkKekkaku } from "./rules/kekkaku.js";
 import { checkSeijitsusei } from "./rules/seijitsusei.js";
 import { getPrefectureRules } from "./prefectureRules.js";
+import "./prefectures/index.js";
 import { checkConsistency } from "./consistencyChecks.js";
 import { aggregateEligibility, formatChecksSection } from "../../../core/eligibility/aggregate.js";
 

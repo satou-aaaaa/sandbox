@@ -68,7 +68,7 @@ ${savedNoticeBlock}
     <label>申請者（営業者）氏名または法人名 <input type="text" id="applicantName" required></label>
     <label>屋号（店舗名。任意） <input type="text" id="businessName"></label>
     <label>営業所（店舗）所在地 <input type="text" id="storeAddress" required></label>
-    <label>管轄保健所の自治体名（例: 東京都） <input type="text" id="municipalityName" required></label>
+    <label>管轄保健所の自治体名（例: 川越市） <input type="text" id="municipalityName" value="川越市" required></label>
     <label>電話番号（任意） <input type="text" id="phoneNumber"></label>
     <label>開業予定日（任意） <input type="date" id="plannedOpeningDateIso"></label>
   </section>
