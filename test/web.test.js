@@ -67,11 +67,12 @@ test("POST /submit は判定結果と書類ダウンロードリンクを含む�
     assert.match(html, /5要件すべて充足/); // サンプルデータは全要件を満たすように作られている
     assert.match(html, /\/download\/[^"]+\/youshiki1\.docx/);
 
-    // 実際に8ファイル（7様式＋様式第二号の罫線版）のdocxがディスクに生成されていることを確認する。
+    // 実際に9ファイル（7様式＋様式第二号の罫線版＋申請先・手数料の案内）のdocxがディスクに生成されていることを確認する。
     const sessions = await fs.readdir(ctx.outDir);
     assert.equal(sessions.length, 1);
     const files = await fs.readdir(path.join(ctx.outDir, sessions[0]));
-    assert.equal(files.length, 8);
+    assert.equal(files.length, 9); // 様式＋申請先・手数料の案内（ADR-0022）
+    assert.ok(files.includes("jurisdiction-guide.docx"));
     assert.ok(files.includes("youshiki2-form.docx"));
   } finally {
     await ctx.close();
@@ -130,7 +131,8 @@ test("POST /kobutsu/submit は判定結果と書類ダウンロードリンク�
     const sessions = await fs.readdir(ctx.outDir);
     assert.equal(sessions.length, 1);
     const files = await fs.readdir(path.join(ctx.outDir, sessions[0]));
-    assert.equal(files.length, 3);
+    assert.equal(files.length, 4); // 様式＋申請先・手数料の案内（ADR-0022）
+    assert.ok(files.includes("jurisdiction-guide.docx"));
   } finally {
     await ctx.close();
   }
@@ -202,7 +204,8 @@ test("POST /nouchi-tenyo/submit は判定結果と書類ダウンロードリン
     const sessions = await fs.readdir(ctx.outDir);
     assert.equal(sessions.length, 1);
     const files = await fs.readdir(path.join(ctx.outDir, sessions[0]));
-    assert.equal(files.length, 2);
+    assert.equal(files.length, 3); // 様式＋申請先・手数料の案内（ADR-0022）
+    assert.ok(files.includes("jurisdiction-guide.docx"));
   } finally {
     await ctx.close();
   }
@@ -254,7 +257,7 @@ test("GET /inshokuten-eigyo は飲食店営業許可インテイクフォーム�
     // 資格欄は触らずに送っても資格ありにならないよう「未定」が初期値（先頭）。
     assert.match(html, /<select id="qualificationType">\s*<option value="未定">/);
     assert.match(html, /id="storeAddress" required/);
-    assert.match(html, /id="municipalityName" required/);
+    assert.match(html, /id="municipalityName" value="川越市" required/);
     assert.match(html, /id="sinkCount" min="0" step="1" required/);
   } finally {
     await ctx.close();
@@ -283,7 +286,8 @@ test("POST /inshokuten-eigyo/submit は判定結果・人手確認の文言・�
     const sessions = await fs.readdir(ctx.outDir);
     assert.equal(sessions.length, 1);
     const files = await fs.readdir(path.join(ctx.outDir, sessions[0]));
-    assert.equal(files.length, 2);
+    assert.equal(files.length, 3); // 様式＋申請先・手数料の案内（ADR-0022）
+    assert.ok(files.includes("jurisdiction-guide.docx"));
   } finally {
     await ctx.close();
   }
@@ -360,7 +364,8 @@ test("POST /sanpai/submit は判定結果・人手確認の文言・書類ダウ
     const sessions = await fs.readdir(ctx.outDir);
     assert.equal(sessions.length, 1);
     const files = await fs.readdir(path.join(ctx.outDir, sessions[0]));
-    assert.equal(files.length, 2);
+    assert.equal(files.length, 3); // 様式＋申請先・手数料の案内（ADR-0022）
+    assert.ok(files.includes("jurisdiction-guide.docx"));
   } finally {
     await ctx.close();
   }
@@ -439,7 +444,8 @@ test("POST /minpaku/submit は準備状況・人手確認の文言・書類ダ�
     const sessions = await fs.readdir(ctx.outDir);
     assert.equal(sessions.length, 1);
     const files = await fs.readdir(path.join(ctx.outDir, sessions[0]));
-    assert.equal(files.length, 3);
+    assert.equal(files.length, 4); // 様式＋申請先・手数料の案内（ADR-0022）
+    assert.ok(files.includes("jurisdiction-guide.docx"));
   } finally {
     await ctx.close();
   }
@@ -528,7 +534,8 @@ test("POST /keiei-jiko-shinsa/submit は既存クライアントの建設業許�
     const sessions = await fs.readdir(ctx.outDir);
     assert.equal(sessions.length, 1);
     const files = await fs.readdir(path.join(ctx.outDir, sessions[0]));
-    assert.equal(files.length, 3);
+    assert.equal(files.length, 4); // 様式＋申請先・手数料の案内（ADR-0022）
+    assert.ok(files.includes("jurisdiction-guide.docx"));
   } finally {
     await ctx.close();
   }

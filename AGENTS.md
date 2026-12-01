@@ -21,7 +21,7 @@ kensetsu-kyoka-toolkit（建設業許可・古物商許可などの自動化ツ�
 ## ディレクトリ構成（各モジュールの説明は `docs/DEVELOPMENT_GUIDE.md` 2.7）
 
 ```
-src/core/            eligibility/ documents/ reminders/ — 許可種別に依存しない共通コア
+src/core/            eligibility/ documents/ reminders/ jurisdictions/（地域の申請先・手数料。ADR-0022） — 許可種別に依存しない共通コア
 src/licenses/        許可種別アドオン: construction/ kobutsu/ sanpai/ minpaku/ gijinkoku/
                      keiei-jiko-shinsa/ nouchi-tenyo/ inshokuten-eigyo/ tokutei-ginou/
                      （gijinkoku・tokutei-ginou は専門性・リスクが高く、全出力に強調文言を付与）

@@ -85,6 +85,7 @@ import { renderResultPage } from "./resultPage.js";
 import { renderReminderPage } from "./reminderPage.js";
 import { renderDraftsPage } from "./draftsPage.js";
 import { escapeHtml } from "./htmlUtils.js";
+import { formatJurisdictionGuideLines, getAreaLabel, writeJurisdictionGuideDocx } from "../core/jurisdictions/index.js";
 import { registerConstructionLicense } from "../licenses/construction/index.js";
 import { registerKobutsuLicense } from "../licenses/kobutsu/index.js";
 import { registerSanpaiLicense } from "../licenses/sanpai/index.js";
@@ -191,6 +192,34 @@ const KEIEI_JIKO_SHINSA_DOCUMENT_TARGETS = [
     write: (_profile, outPath) => writeKeieiJikoShinsaChecklistDocx(outPath),
   },
 ];
+
+/**
+ * 様式の一覧の末尾に「申請先・手数料の案内（地域）」のdocxを足す（docs/adr/0022-kawagoe-jurisdiction.md）。
+ * @param {string} licenseCategory
+ * @param {{ label: string, filename: string, write: (profile: any, outPath: string) => Promise<void> }[]} targets
+ */
+function withJurisdictionGuide(licenseCategory, targets) {
+  return [
+    ...targets,
+    {
+      label: `申請先・手数料の案内（${getAreaLabel()}）`,
+      filename: "jurisdiction-guide.docx",
+      /** @param {unknown} _profile @param {string} outPath */
+      write: (_profile, outPath) => writeJurisdictionGuideDocx(licenseCategory, outPath),
+    },
+  ];
+}
+
+/**
+ * 判定レポートの末尾に、地域の申請先・手数料の案内を足す（未登録の許可種別ならそのまま）。
+ * @param {string} report
+ * @param {string} licenseCategory
+ * @returns {string}
+ */
+function appendJurisdictionGuide(report, licenseCategory) {
+  const lines = formatJurisdictionGuideLines(licenseCategory, { todayIso: new Date().toISOString().slice(0, 10) });
+  return lines.length > 0 ? `${report}\n\n${lines.join("\n")}` : report;
+}
 
 /**
  * 建設業許可を保有するクライアントか（経審の申請者の選択肢に出す対象。#293）。
@@ -505,11 +534,11 @@ export function createServer({
         const profile = JSON.parse(profileJson);
 
         const result = evaluateEligibility(profile);
-        const report = formatEligibilityReport(profile, result);
+        const report = appendJurisdictionGuide(formatEligibilityReport(profile, result), "construction");
 
         const sessionId = crypto.randomUUID();
         const sessionDir = path.join(outDir, sessionId);
-        const files = await generateAllDocuments(DOCUMENT_TARGETS, profile, sessionDir);
+        const files = await generateAllDocuments(withJurisdictionGuide("construction", DOCUMENT_TARGETS), profile, sessionDir);
 
         respondHtml(res, 200, renderResultPage({ profile, result, report, files, sessionId }));
         return;
@@ -531,11 +560,11 @@ export function createServer({
         const profile = JSON.parse(profileJson);
 
         const result = evaluateKobutsuEligibility(profile);
-        const report = formatKobutsuEligibilityReport(profile, result);
+        const report = appendJurisdictionGuide(formatKobutsuEligibilityReport(profile, result), "kobutsu");
 
         const sessionId = crypto.randomUUID();
         const sessionDir = path.join(outDir, sessionId);
-        const files = await generateAllDocuments(KOBUTSU_DOCUMENT_TARGETS, profile, sessionDir);
+        const files = await generateAllDocuments(withJurisdictionGuide("kobutsu", KOBUTSU_DOCUMENT_TARGETS), profile, sessionDir);
 
         respondHtml(
           res,
@@ -569,11 +598,11 @@ export function createServer({
         const profile = JSON.parse(profileJson);
 
         const result = evaluateNouchiTenyoEligibility(profile);
-        const report = formatNouchiTenyoEligibilityReport(profile, result);
+        const report = appendJurisdictionGuide(formatNouchiTenyoEligibilityReport(profile, result), "nouchi-tenyo");
 
         const sessionId = crypto.randomUUID();
         const sessionDir = path.join(outDir, sessionId);
-        const files = await generateAllDocuments(NOUCHI_TENYO_DOCUMENT_TARGETS, profile, sessionDir);
+        const files = await generateAllDocuments(withJurisdictionGuide("nouchi-tenyo", NOUCHI_TENYO_DOCUMENT_TARGETS), profile, sessionDir);
 
         respondHtml(
           res,
@@ -607,11 +636,11 @@ export function createServer({
         const profile = JSON.parse(profileJson);
 
         const result = evaluateInshokutenEligibility(profile);
-        const report = formatInshokutenEligibilityReport(profile, result);
+        const report = appendJurisdictionGuide(formatInshokutenEligibilityReport(profile, result), "inshokuten-eigyo");
 
         const sessionId = crypto.randomUUID();
         const sessionDir = path.join(outDir, sessionId);
-        const files = await generateAllDocuments(INSHOKUTEN_EIGYO_DOCUMENT_TARGETS, profile, sessionDir);
+        const files = await generateAllDocuments(withJurisdictionGuide("inshokuten-eigyo", INSHOKUTEN_EIGYO_DOCUMENT_TARGETS), profile, sessionDir);
 
         respondHtml(
           res,
@@ -645,11 +674,11 @@ export function createServer({
         const profile = JSON.parse(profileJson);
 
         const result = evaluateSanpaiEligibility(profile);
-        const report = formatSanpaiEligibilityReport(profile, result);
+        const report = appendJurisdictionGuide(formatSanpaiEligibilityReport(profile, result), "sanpai");
 
         const sessionId = crypto.randomUUID();
         const sessionDir = path.join(outDir, sessionId);
-        const files = await generateAllDocuments(SANPAI_DOCUMENT_TARGETS, profile, sessionDir);
+        const files = await generateAllDocuments(withJurisdictionGuide("sanpai", SANPAI_DOCUMENT_TARGETS), profile, sessionDir);
 
         respondHtml(
           res,
@@ -683,11 +712,11 @@ export function createServer({
         const profile = JSON.parse(profileJson);
 
         const result = evaluateMinpakuEligibility(profile);
-        const report = formatMinpakuEligibilityReport(profile, result);
+        const report = appendJurisdictionGuide(formatMinpakuEligibilityReport(profile, result), "minpaku");
 
         const sessionId = crypto.randomUUID();
         const sessionDir = path.join(outDir, sessionId);
-        const files = await generateAllDocuments(MINPAKU_DOCUMENT_TARGETS, profile, sessionDir);
+        const files = await generateAllDocuments(withJurisdictionGuide("minpaku", MINPAKU_DOCUMENT_TARGETS), profile, sessionDir);
 
         respondHtml(
           res,
@@ -730,11 +759,11 @@ export function createServer({
         };
 
         const result = evaluateKeieiJikoShinsaReadiness(profile, clientRecord);
-        const report = formatKeieiJikoShinsaReport(profile, result);
+        const report = appendJurisdictionGuide(formatKeieiJikoShinsaReport(profile, result), "keiei-jiko-shinsa");
 
         const sessionId = crypto.randomUUID();
         const sessionDir = path.join(outDir, sessionId);
-        const files = await generateAllDocuments(KEIEI_JIKO_SHINSA_DOCUMENT_TARGETS, profile, sessionDir);
+        const files = await generateAllDocuments(withJurisdictionGuide("keiei-jiko-shinsa", KEIEI_JIKO_SHINSA_DOCUMENT_TARGETS), profile, sessionDir);
 
         respondHtml(
           res,
