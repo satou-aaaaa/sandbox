@@ -34,6 +34,12 @@ jobs:
       - name: npm audit（高深刻度以上・main）
         id: audit
         run: node scripts/audit-gate.mjs --level high
+      # agent/ は別の package-lock.json なので、本体の audit には入らない。2026-12-01 の cross-spawn（critical）は
+      # agent/ にもあったが、どの CI にも出なかった。毎晩こちらも見る（直すのは Audit fix ワークフロー）
+      - name: npm audit（高深刻度以上・agent/）
+        if: ${{ !cancelled() }}
+        working-directory: agent
+        run: node ../scripts/audit-gate.mjs --level high
       - name: 受け入れテスト（BDD）
         if: ${{ !cancelled() }}
         id: bdd

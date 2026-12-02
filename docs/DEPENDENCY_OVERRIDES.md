@@ -8,6 +8,14 @@
    2026-10-28〜31 に qs で6回のうち3回これが起きた（qs を `6.16.0` に固定していたため、直った 6.16.1 に上げられなかった）。
 2. **下の表に1行足す**（なぜ上書きしたか・いつ外せるか）。表に無い上書きはテストが落とす。外したら行も消す。
 
+## 自動で直す仕組み（Audit fix）
+
+`.github/workflows/audit-fix.yml` が毎日 03:15（日本時間）に本体と `agent/` で `npm audit fix` を回し、
+overrides にある名前に脆弱性が残れば同じメジャーの最新版を下限にして（`scripts/audit-fix.mjs`）、PR `auto/audit-fix` を作って自動マージを予約する。
+Dependabot は overrides のあるパッケージを上げられないので、ここで拾う（2026-12-01、minimatch・glob・cross-spawn で main の Test・Nightly が落ちた件）。
+メジャーを上げる直しはしない。自動で直せないものは常設 Issue（ラベル `audit-fix`）に出るので、下の手順で人が直す。
+自動の PR で overrides が変わったときは、下の表の範囲も合わせる。
+
 ## Dependabot のセキュリティ更新が `security_update_not_possible` で落ちたとき
 
 1. Actions の失敗したログの最後の表で `dependency-name`・`lowest-non-vulnerable-version`・`blocking_dependencies` を見る。
