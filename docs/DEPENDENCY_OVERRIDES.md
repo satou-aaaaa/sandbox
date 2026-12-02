@@ -24,5 +24,5 @@
 | `qs` | `^6.16.1` | @stryker-mutator/core → typed-rest-client 2.3.1 が `qs@6.15.1` に固定（GHSA-6pq8-jhm2-2vcw） | typed-rest-client が 6.16.1 以上を許す版になり、Stryker がそれを使う | `npm run test:mutation` の1組 |
 | `uuid` | `^11.1.1` | autocannon → hyperid 3.3.0 が `uuid@^8.3.2` を指定（中程度の脆弱性。#193） | hyperid が uuid 11.1.1 以上を許す | `npm run test:load` |
 | `source-map-js` | `^1.2.2` | jsdom → css-tree の lockfile が古い source-map-js を引いていた（css-tree 自体は `^1.2.1` を許す） | lockfile が 1.2.2 以上になっていれば外してよい（外す候補） | `npm test`（jsdom を使うテスト） |
-| `minimatch` | `^11.0.1` | eslint・@eslint/config-array・@stryker-mutator/core・c8（test-exclude）が `^10.2` を指定。直った版は 11.0.1 から（GHSA-g3hv-75wg-m249） | 4つの上流が `^11` を許す | `npm run lint`（設定の当たり方が 10 と同じ）・`npx c8 --all`（拾うファイル数が 10 と同じ）・Stryker の1組 |
-| `glob` | `^14.0.2` | c8 → test-exclude 8.0.0 が `^13.0.6` を指定。直った版は 14.0.2 から（GHSA-3g3m-2fjr-6pw4） | test-exclude が `^14` を許す | `npx c8 --all`（拾うファイル数が 13 と同じ） |
+| `minimatch` | `^11.0.10` | eslint・@eslint/config-array・@stryker-mutator/core・c8（test-exclude）が `^10.2` を指定。直った版は 11.0.1 から（GHSA-g3hv-75wg-m249）。2026-12-01 に 11.0.7 以下の高深刻度（GHSA-cf2h-pxjq-68xw ほか）が出たので下限を 11.0.10 に上げた | 4つの上流が `^11` を許す | `npm run lint`（設定の当たり方が 10 と同じ）・`npx c8 --all`（拾うファイル数が 10 と同じ）・Stryker の1組 |
+| `glob` | `^14.0.7` | c8 → test-exclude 8.0.0 が `^13.0.6` を指定。直った版は 14.0.2 から（GHSA-3g3m-2fjr-6pw4）。2026-12-01 に 14.0.5 以下の中程度（GHSA-qxr8-q827-836c）が出たので下限を 14.0.7 に上げた | test-exclude が `^14` を許す | `npx c8 --all`（拾うファイル数が 13 と同じ） |
