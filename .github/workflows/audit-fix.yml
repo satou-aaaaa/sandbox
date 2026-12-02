@@ -6,8 +6,10 @@ name: Audit fix
 # 人が気づいて `npm audit fix` を回すまで赤のままだった。`npm audit fix` で直る範囲は人を待たずに直す。
 #   https://docs.npmjs.com/cli/commands/npm-audit
 # メジャーを上げる直し（--force）はしない。自動で直せないものは ci-failure と別に常設 Issue（ラベル audit-fix）に出す。
-# PR は AGENT_GH_TOKEN（PAT）で作る（GITHUB_TOKEN で作った PR では必須チェックが走らないため。agent-cycle.yml と同じ）。
-# 実際のマージは Ruleset `protect-main` の必須チェック（Test・CodeQL）がすべて成功したときに GitHub が行う。
+# PR は GITHUB_TOKEN で作る。GITHUB_TOKEN で作った PR では pull_request の検査が動かないので、Test を workflow_dispatch で
+# ブランチに起こして必須チェック（ci-required）を付ける（ADR-0017 Amendment 17 と同じ。PAT の AGENT_GH_TOKEN は使えなくなっていた）。
+#   https://docs.github.com/en/actions/using-workflows/triggering-a-workflow#triggering-a-workflow-from-a-workflow
+# 実際のマージは Ruleset `protect-main` の必須チェックが成功したときに GitHub が行う（自動マージの予約）。
 on:
   schedule:
     # 毎日 03:15 JST（= 18:15 UTC）。Nightly（02:30 JST）の audit のあと
@@ -15,7 +17,9 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # 自動修正のブランチへ push する
+  pull-requests: write # PR を作り、自動マージを予約する
+  actions: write # Test をブランチで起こす（workflow_dispatch）
   issues: write
 
 concurrency:
@@ -27,15 +31,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      GH_TOKEN: ${{ secrets.AGENT_GH_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BRANCH: auto/audit-fix
     steps:
-      - name: シークレットの確認
-        run: |
-          if [ -z "$GH_TOKEN" ]; then echo "::error::シークレット AGENT_GH_TOKEN が未設定です"; exit 1; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          token: ${{ secrets.AGENT_GH_TOKEN }}
           persist-credentials: true # 直したら自動修正のブランチへ push するため
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -57,6 +57,7 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
       - name: PR にして自動マージを予約
+        id: pr
         if: steps.fix.outputs.changed == 'true'
         shell: bash
         run: |
@@ -74,12 +75,17 @@ jobs:
               echo "Audit fix ワークフロー（.github/workflows/audit-fix.yml）が作りました。必須チェックが通ると自動でマージされます。"
               echo "overrides を上げたときは docs/DEPENDENCY_OVERRIDES.md の表も合わせてください。"
             } > pr-body.md
-            gh pr create --head "$BRANCH" --base main --title "fix(deps): npm audit fix（自動）" --body-file pr-body.md
+            # リポジトリ設定で Actions が PR を作れないときは、ブランチだけ残して Issue で人に回す（黙って終わらない）
+            if ! gh pr create --head "$BRANCH" --base main --title "fix(deps): npm audit fix（自動）" --body-file pr-body.md; then
+              echo "" >> audit-fix-report.md
+              echo "PR を作れませんでした。ブランチ \`$BRANCH\` に直しを push してあるので、そこから PR を作ってください（Settings → Actions → Allow GitHub Actions to create and approve pull requests）。" >> audit-fix-report.md
+              echo "pr_failed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
+          gh workflow run test.yml --ref "$BRANCH"
           gh pr merge "$BRANCH" --auto --squash
       - name: 自動で直せないものを Issue に集約
-        if: steps.fix.outputs.remaining == 'true'
+        if: steps.fix.outputs.remaining == 'true' || steps.pr.outputs.pr_failed == 'true'
         shell: bash
         run: scripts/gh-upsert-issue.sh audit-fix "依存の脆弱性を自動で直せませんでした（Audit fix）" audit-fix-report.md
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
