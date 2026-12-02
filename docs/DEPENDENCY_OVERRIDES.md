@@ -11,7 +11,7 @@
 ## 自動で直す仕組み（Audit fix）
 
 `.github/workflows/audit-fix.yml` が毎日 03:15（日本時間）に本体と `agent/` で `npm audit fix` を回し、
-overrides にある名前に脆弱性が残れば同じメジャーの最新版を下限にして（`scripts/audit-fix.mjs`）、PR `auto/audit-fix` を作って自動マージを予約する。
+overrides にある名前に脆弱性が残れば同じメジャーの最新版を下限にして（`scripts/audit-fix.mjs`）、PR `auto/audit-fix` を作り、Test をブランチで起こして（GITHUB_TOKEN の PR では検査が自動で動かないため）自動マージを予約する。
 Dependabot は overrides のあるパッケージを上げられないので、ここで拾う（2026-12-01、minimatch・glob・cross-spawn で main の Test・Nightly が落ちた件）。
 メジャーを上げる直しはしない。自動で直せないものは常設 Issue（ラベル `audit-fix`）に出るので、下の手順で人が直す。
 自動の PR で overrides が変わったときは、下の表の範囲も合わせる。
