@@ -13,6 +13,7 @@
  */
 import { Document } from "docx";
 import { A4_PAGE_PROPERTIES, buildTitleHeading, buildDisclaimerParagraph, buildBulletList, writeDocxFile } from "../../../core/documents/common.js";
+import { GIJINKOKU_SCREENING_NOTICE } from "../eligibility/disclaimer.js";
 
 /** カテゴリーごとの参考添付書類一覧（概要。必ず最新の公式チェックシートで確認すること）。 */
 const CATEGORY_DOCUMENTS = new Map([
@@ -62,7 +63,7 @@ export function buildChecklistDocument(companyCategory) {
         children: [
           buildTitleHeading(`所属機関カテゴリー別 添付書類チェックリスト${companyCategory ? `（カテゴリー${companyCategory}）` : ""}`),
           buildDisclaimerParagraph(),
-          ...buildBulletList("重要な注意事項", [VERIFICATION_WARNING], { warning: true }),
+          ...buildBulletList("重要な注意事項", [GIJINKOKU_SCREENING_NOTICE, VERIFICATION_WARNING], { warning: true }),
           ...(companyCategory
             ? buildBulletList("必要な添付書類（参考）", documents)
             : buildBulletList("確認事項", ["所属機関カテゴリーが未確定のため、書類一覧を表示できません"], { warning: true })),

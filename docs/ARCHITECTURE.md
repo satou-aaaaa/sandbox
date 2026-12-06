@@ -137,6 +137,7 @@ M11（`docs/DESIGN_kobutsu-core.md`）で、許可種別に依存しない共通
 - `documents/ninteiShinseisho.js`（認定証明書交付申請書。新規招へい用）・`henkoShinseisho.js`（在留資格変更許可申請書。既に日本国内にいる外国人が現に有する在留資格から変更する場合用。入管法20条。2026年9月追加。学歴・報酬要件等の判定ロジックはninteiShinseisho.jsと完全に共有し、書類側のみ「現に有する在留資格」等の項目を追加する）・`checklist.js`（所属機関カテゴリー別 添付書類チェックリスト。**カテゴリーごとの詳細な必要書類一覧は行政上の運用要領〈提出書類チェックシートPDF〉に基づく参考情報であり、申請直前に出入国在留管理庁公式サイトで必ず再確認する旨を明記**） — 各様式のdocx自動生成
 - `reminders/zairyuKikanSchedule.js` — 在留期間満了リマインド（**可変期間の有効期限型。第四のリマインドパターン**）。在留期間が3月/1年/3年/5年と可変で許可日から一意に計算できないため、建設業許可・産廃許可と異なり「満了日そのもの」を`gijinkokuDetail.expiryDateIso`として直接入力に受け取る設計。更新申請の特例期間（満了後2ヶ月まで。出入国在留管理庁公式サイトで確認済み）を締切リマインドのラベルに明記
 - `index.js` — `registerGijinkokuModule()`でコアの`scheduleTypes.js`へ登録するエントリポイント
+- インテイクWebフォーム（`/gijinkoku`・`/gijinkoku/submit`）: **2026年12月実装済み**（#294）。`src/web/gijinkokuFormPage.js`。強調文言を入力画面・結果画面・生成docx（申請書・チェックリスト）のすべてに出す。申請書は`currentStatusOfResidence`の有無で変更許可申請書／認定証明書交付申請書を出し分ける。下書き保存（`/drafts`）にも対応
 - 所属機関カテゴリーの区分基準自体は法令ではなく行政上の運用要領に基づくため自動判定はせず、利用者の手入力を前提とする。情報処理技術の資格保有等による学歴/実務経験要件の免除規定（法務大臣告示）は一次資料で検証できないため対象外（`docs/REQUIREMENTS_gijinkoku-core.md` 4.5節・FR-G1.2）
 
 ### 経営事項審査（経審）申請支援アドオン（`src/licenses/keiei-jiko-shinsa/`。コアの6例目）
@@ -296,9 +297,9 @@ BtoB下請けポータル・会社設立サポートとも異なり、判定す�
 
 ### Web・共通
 
-- `src/web/server.js` — インテイク用の簡易Webフォーム（M3。建設業許可用の`/`・`/submit`に加え、古物商許可用の`/kobutsu`・`/kobutsu/submit`、農地転用許可用の`/nouchi-tenyo`・`/nouchi-tenyo/submit`を2026年9月追加、飲食店営業許可用の`/inshokuten-eigyo`・`/inshokuten-eigyo/submit`を2026年10月追加、産業廃棄物収集運搬業許可用の`/sanpai`・`/sanpai/submit`、住宅宿泊事業（民泊）届出用の`/minpaku`・`/minpaku/submit`、経営事項審査用の`/keiei-jiko-shinsa`・`/keiei-jiko-shinsa/submit`を2026年11月追加。古物商許可は個人申請のみ対応〈`shinseisho.js`等の書類生成モジュールが法人の記載項目に対応していないため〉）＋リマインド表示・残日数フィルタ（`/reminders`、M7）＋下書き保存（`/drafts`。7許可種別共通。2026年9月・#73、飲食店営業許可は2026年10月・#290、産廃許可は2026年11月・#291、民泊届出は2026年11月・#292、経審は2026年11月・#293）＋CSVダウンロード（`/clients.csv`）。node:http のみで実装し、127.0.0.1のみで待受
-- `src/web/formPage.js`（建設業許可）・`kobutsuFormPage.js`（古物商許可。2026年9月追加）・`nouchiTenyoFormPage.js`（農地転用許可。2026年9月追加）・`inshokutenEigyoFormPage.js`（飲食店営業許可。2026年10月追加）・`sanpaiFormPage.js`（産業廃棄物収集運搬業許可。2026年11月追加）・`minpakuFormPage.js`（住宅宿泊事業（民泊）届出。2026年11月追加）・`keieiJikoShinsaFormPage.js`（経営事項審査。2026年11月追加） — 各許可種別のインテイクフォーム画面。`resultPage.js`（判定結果画面）は`judgmentLabels`・`formPath`オプションで許可種別ごとの文言・戻り先リンクを差し替えられる設計とし、7つの許可種別すべてで共用する
-- `src/web/draftStore.js` — インテイクフォームの入力途中データを `data/drafts.json` へ読み書きするローカル永続化層（DB不使用）。`DraftRecord.licenseCategory`（"construction"/"kobutsu"/"nouchi-tenyo"/"inshokuten-eigyo"/"sanpai"/"minpaku"/"keiei-jiko-shinsa"。省略時は"construction"扱い）で7許可種別を判別する（2026年9月・#73。同じ一覧に混在させても「続きから入力」が誤った種別のフォームを開くことはない）
+- `src/web/server.js` — インテイク用の簡易Webフォーム（M3。建設業許可用の`/`・`/submit`に加え、古物商許可用の`/kobutsu`・`/kobutsu/submit`、農地転用許可用の`/nouchi-tenyo`・`/nouchi-tenyo/submit`を2026年9月追加、飲食店営業許可用の`/inshokuten-eigyo`・`/inshokuten-eigyo/submit`を2026年10月追加、産業廃棄物収集運搬業許可用の`/sanpai`・`/sanpai/submit`、住宅宿泊事業（民泊）届出用の`/minpaku`・`/minpaku/submit`、経営事項審査用の`/keiei-jiko-shinsa`・`/keiei-jiko-shinsa/submit`を2026年11月追加、在留資格「技術・人文知識・国際業務」用の`/gijinkoku`・`/gijinkoku/submit`を2026年12月追加。古物商許可は個人申請のみ対応〈`shinseisho.js`等の書類生成モジュールが法人の記載項目に対応していないため〉）＋リマインド表示・残日数フィルタ（`/reminders`、M7）＋下書き保存（`/drafts`。8許可種別共通。2026年9月・#73、飲食店営業許可は2026年10月・#290、産廃許可は2026年11月・#291、民泊届出は2026年11月・#292、経審は2026年11月・#293、技人国は2026年12月・#294）＋CSVダウンロード（`/clients.csv`）。node:http のみで実装し、127.0.0.1のみで待受
+- `src/web/formPage.js`（建設業許可）・`kobutsuFormPage.js`（古物商許可。2026年9月追加）・`nouchiTenyoFormPage.js`（農地転用許可。2026年9月追加）・`inshokutenEigyoFormPage.js`（飲食店営業許可。2026年10月追加）・`sanpaiFormPage.js`（産業廃棄物収集運搬業許可。2026年11月追加）・`minpakuFormPage.js`（住宅宿泊事業（民泊）届出。2026年11月追加）・`keieiJikoShinsaFormPage.js`（経営事項審査。2026年11月追加）・`gijinkokuFormPage.js`（在留資格「技術・人文知識・国際業務」。2026年12月追加） — 各許可種別のインテイクフォーム画面。`resultPage.js`（判定結果画面）は`judgmentLabels`・`formPath`オプションで許可種別ごとの文言・戻り先リンクを差し替えられる設計とし、8つの許可種別すべてで共用する
+- `src/web/draftStore.js` — インテイクフォームの入力途中データを `data/drafts.json` へ読み書きするローカル永続化層（DB不使用）。`DraftRecord.licenseCategory`（"construction"/"kobutsu"/"nouchi-tenyo"/"inshokuten-eigyo"/"sanpai"/"minpaku"/"keiei-jiko-shinsa"/"gijinkoku"。省略時は"construction"扱い）で8許可種別を判別する（2026年9月・#73。同じ一覧に混在させても「続きから入力」が誤った種別のフォームを開くことはない）
 - `test/` — `node --test` で実行するユニットテスト（外部テストランナー不要）
 - `scripts/` — 動作確認用のサンプル実行スクリプト（`sampleProfile.js`・`sampleKobutsuProfile.js`が各許可種別共通のダミーデータ）
 
@@ -350,6 +351,8 @@ BtoB下請けポータル・会社設立サポートとも異なり、判定す�
   `/minpaku/submit`、下書き保存を含む。#292。親Issue #233 の着手順 3/6）
 - 経営事項審査（経審）のWebフォーム対応: **2026年11月実装済み**（`/keiei-jiko-shinsa`・
   `/keiei-jiko-shinsa/submit`、下書き保存を含む。#293。親Issue #233 の着手順 4/6）
+- 在留資格「技術・人文知識・国際業務」のWebフォーム対応: **2026年12月実装済み**（`/gijinkoku`・
+  `/gijinkoku/submit`、下書き保存を含む。#294。親Issue #233 の着手順 5/6）
 - `src/core/reminders/clientCsv.js`は各種`<種別>Detail`をCSV列としては
   意図的に持たせていない（`docs/DESIGN_kobutsu-core.md` 5.5節参照）。CSV
   エクスポートには`<種別>Detail`が含まれない（エクスポート→インポートの往復

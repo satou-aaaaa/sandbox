@@ -173,6 +173,13 @@ export const GIJINKOKU_SCREENING_NOTICE =
 `formatEligibilityReport`をコピーせず、コアの共通部分＋本モジュール
 固有の強調文言、という構成で実装する。docx出力（`ninteiShinseisho.js`）
 側の`buildDisclaimerParagraph`の直後にも同文言の段落を追加する。
+`henkoShinseisho.js`・`checklist.js`も同じ文言を含める（チェックリストは2026年12月・#294で追加）。
+
+Webフォーム（`/gijinkoku`。2026年12月・#294で対応）は`src/web/gijinkokuFormPage.js`。
+入力画面にも同文言を表示し、結果画面は`formatGijinkokuEligibilityReport`の出力（先頭・末尾に
+同文言）をそのまま表示する。申請書は`currentStatusOfResidence`があれば在留資格変更許可申請書、
+無ければ認定証明書交付申請書を出す。報酬（2つの年収）が未入力なら判定せずに入力を求める
+（合否を曖昧にしないため）。判定は画面側では再実装しない。
 
 ### 4.3 `reminders/zairyuKikanSchedule.js`（可変期間対応）
 

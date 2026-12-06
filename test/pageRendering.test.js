@@ -17,6 +17,8 @@ import { renderInshokutenEigyoFormPage } from "../src/web/inshokutenEigyoFormPag
 import { renderSanpaiFormPage } from "../src/web/sanpaiFormPage.js";
 import { renderMinpakuFormPage } from "../src/web/minpakuFormPage.js";
 import { renderKeieiJikoShinsaFormPage } from "../src/web/keieiJikoShinsaFormPage.js";
+import { renderGijinkokuFormPage } from "../src/web/gijinkokuFormPage.js";
+import { GIJINKOKU_SCREENING_NOTICE } from "../src/licenses/gijinkoku/eligibility/disclaimer.js";
 import { REMINDER_RANGES } from "../src/core/reminders/digest.js";
 
 test("renderFormPage: errorを指定するとエラーメッセージ用のブロックを表示する", () => {
@@ -222,6 +224,38 @@ test("renderKeieiJikoShinsaFormPage: Wのチェック欄はWInputのboolean項�
     if (typeof value !== "boolean" || key === "isSocialInsuranceEnrolled") continue;
     assert.match(html, new RegExp(`<input type="checkbox" id="${key}">`));
   }
+});
+
+test("renderGijinkokuFormPage: 入力画面に技人国専用の強調文言を表示する（NFR-G2・#294）", () => {
+  assert.ok(renderGijinkokuFormPage().includes(GIJINKOKU_SCREENING_NOTICE));
+});
+
+test("renderGijinkokuFormPage: errorに含まれるHTMLタグをエスケープする", () => {
+  const html = renderGijinkokuFormPage({ error: "<b>x</b>" });
+  assert.doesNotMatch(html, /<b>x<\/b>/);
+  assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/);
+});
+
+test("renderGijinkokuFormPage: 下書きのprofile内の</script>はエスケープされ、スクリプトを閉じない", () => {
+  const html = renderGijinkokuFormPage({ profile: /** @type {any} */ ({ applicantName: "</script><b>x</b>" }) });
+  assert.doesNotMatch(html, /<\/script><b>x<\/b>/);
+});
+
+test("renderGijinkokuFormPage: 入力欄はGijinkokuApplicantProfileの項目と一致する（ADR-0002）", async () => {
+  const { buildSampleGijinkokuProfile } = await import("../scripts/sampleGijinkokuProfile.js");
+  const html = renderGijinkokuFormPage();
+  const p = buildSampleGijinkokuProfile();
+  const keys = [
+    ...Object.keys(p).filter((k) => typeof (/** @type {any} */ (p))[k] !== "object"),
+    ...Object.keys(p.gakureki),
+    ...Object.keys(p.kanrensei),
+    ...Object.keys(p.hoshu),
+    "yearsOfRelevantExperience",
+    "isTranslationInterpretationOrLanguageInstruction",
+    "currentStatusOfResidence",
+    "currentZairyuKikanMatsuIso",
+  ];
+  for (const key of keys) assert.match(html, new RegExp(`id="${key}"`), key);
 });
 
 // #206: renderResultPage のラベル差替え・エスケープ・リンク生成
