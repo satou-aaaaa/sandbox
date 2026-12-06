@@ -14,6 +14,7 @@ const LICENSE_CATEGORY_LABELS = {
   sanpai: "産業廃棄物収集運搬業許可",
   minpaku: "住宅宿泊事業（民泊）届出",
   "keiei-jiko-shinsa": "経営事項審査（経審）",
+  gijinkoku: "在留資格「技術・人文知識・国際業務」",
 };
 
 /**

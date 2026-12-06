@@ -5,6 +5,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import { spawn } from "node:child_process";
 import http from "node:http";
+import zlib from "node:zlib";
 
 import { createServer, startServer } from "../src/web/server.js";
 import { buildSampleApplicantProfile } from "../scripts/sampleProfile.js";
@@ -14,6 +15,8 @@ import { buildSampleInshokutenEigyoProfile } from "../scripts/sampleInshokutenEi
 import { buildSampleSanpaiProfile } from "../scripts/sampleSanpaiProfile.js";
 import { buildSampleMinpakuProfile } from "../scripts/sampleMinpakuProfile.js";
 import { buildSampleKeieiJikoShinsaProfile, buildSampleClientWithConstruction } from "../scripts/sampleKeieiJikoShinsaProfile.js";
+import { buildSampleGijinkokuProfile } from "../scripts/sampleGijinkokuProfile.js";
+import { GIJINKOKU_SCREENING_NOTICE } from "../src/licenses/gijinkoku/eligibility/disclaimer.js";
 import { saveClients } from "../src/core/reminders/clientStore.js";
 import { upsertDraft, loadDrafts } from "../src/web/draftStore.js";
 
@@ -579,6 +582,169 @@ test("POST /keiei-jiko-shinsa/submit で profileJson が無ければ400を返す
       body: "",
     });
     assert.equal(res.status, 400);
+  } finally {
+    await ctx.close();
+  }
+});
+
+/**
+ * docx（zip）から word/document.xml の本文を取り出す（テスト用の最小限のzip読み取り。
+ * セントラルディレクトリから位置と圧縮サイズを読み、deflate なら展開する）。
+ * @param {Buffer} buf
+ * @returns {string}
+ */
+function readDocxDocumentXml(buf) {
+  const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  for (let i = 0; i < count; i++) {
+    const method = buf.readUInt16LE(p + 10);
+    const compressedSize = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const localOffset = buf.readUInt32LE(p + 42);
+    const name = buf.toString("utf8", p + 46, p + 46 + nameLen);
+    if (name === "word/document.xml") {
+      const start = localOffset + 30 + buf.readUInt16LE(localOffset + 26) + buf.readUInt16LE(localOffset + 28);
+      const data = buf.subarray(start, start + compressedSize);
+      return (method === 8 ? zlib.inflateRawSync(data) : data).toString("utf8");
+    }
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  throw new Error("word/document.xml が見つかりません");
+}
+
+async function postGijinkoku(ctx, profile) {
+  const body = new URLSearchParams({ profileJson: JSON.stringify(profile) });
+  return fetch(`${ctx.baseUrl}/gijinkoku/submit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+  });
+}
+
+test("GET /gijinkoku は技人国インテイクフォームを返し、強調文言を表示する（#294）", async () => {
+  const ctx = await startTestServer();
+  try {
+    const res = await fetch(`${ctx.baseUrl}/gijinkoku`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /在留資格「技術・人文知識・国際業務」 申請者情報インテイク/);
+    assert.match(html, /id="gijinkokuForm"/);
+    assert.match(html, /name="licenseCategory" value="gijinkoku"/);
+    assert.match(html, /登録行政書士/);
+    assert.ok(html.includes(GIJINKOKU_SCREENING_NOTICE));
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /gijinkoku/submit は判定結果と書類リンクを返し、結果画面と生成docxのすべてに強調文言が入る（新規招へい。#294）", async () => {
+  const ctx = await startTestServer();
+  try {
+    const res = await postGijinkoku(ctx, buildSampleGijinkokuProfile());
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /要件判定結果/);
+    assert.match(html, /○ 要件を充足/);
+    assert.match(html, /登録行政書士/);
+    assert.ok(html.includes(GIJINKOKU_SCREENING_NOTICE));
+    assert.match(html, /\/download\/[^"]+\/nintei-shinseisho\.docx/);
+    assert.doesNotMatch(html, /henko-shinseisho\.docx/);
+    assert.match(html, /\/download\/[^"]+\/checklist\.docx/);
+    assert.match(html, /href="\/gijinkoku"/);
+
+    const sessions = await fs.readdir(ctx.outDir);
+    assert.equal(sessions.length, 1);
+    const dir = path.join(ctx.outDir, sessions[0]);
+    for (const name of ["nintei-shinseisho.docx", "checklist.docx"]) {
+      const xml = readDocxDocumentXml(await fs.readFile(path.join(dir, name)));
+      assert.ok(xml.includes(GIJINKOKU_SCREENING_NOTICE), `${name} に強調文言が無い`);
+    }
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /gijinkoku/submit: 現に有する在留資格があれば在留資格変更許可申請書を出す（入管法20条・#294）", async () => {
+  const ctx = await startTestServer();
+  try {
+    const profile = buildSampleGijinkokuProfile();
+    profile.currentStatusOfResidence = "留学";
+    const html = await (await postGijinkoku(ctx, profile)).text();
+    assert.match(html, /\/download\/[^"]+\/henko-shinseisho\.docx/);
+    assert.doesNotMatch(html, /nintei-shinseisho\.docx/);
+    const sessions = await fs.readdir(ctx.outDir);
+    const xml = readDocxDocumentXml(await fs.readFile(path.join(ctx.outDir, sessions[0], "henko-shinseisho.docx")));
+    assert.ok(xml.includes(GIJINKOKU_SCREENING_NOTICE));
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /gijinkoku/submit の結果は評価エンジンと一致する（報酬が比較水準を下回る）", async () => {
+  const ctx = await startTestServer();
+  try {
+    const profile = buildSampleGijinkokuProfile();
+    profile.hoshu.offeredSalaryAnnual = 3_000_000;
+    const html = await (await postGijinkoku(ctx, profile)).text();
+    assert.match(html, /× 未充足の要件があります/);
+    assert.match(html, /提示年収が比較水準を下回っています/);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /gijinkoku/submit: 報酬が未入力なら判定せず400を返す", async () => {
+  const ctx = await startTestServer();
+  try {
+    const profile = /** @type {any} */ (buildSampleGijinkokuProfile());
+    delete profile.hoshu.offeredSalaryAnnual;
+    const res = await postGijinkoku(ctx, profile);
+    assert.equal(res.status, 400);
+    assert.match(await res.text(), /報酬（提示する年収・日本人の年収水準）が未入力です/);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /gijinkoku/submit で profileJson が無ければ400を返す", async () => {
+  const ctx = await startTestServer();
+  try {
+    const res = await fetch(`${ctx.baseUrl}/gijinkoku/submit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "",
+    });
+    assert.equal(res.status, 400);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /drafts: licenseCategory=gijinkokuで保存すると技人国として記録され、続きから入力すると技人国フォームが開く（#294）", async () => {
+  const ctx = await startTestServer();
+  try {
+    const profile = buildSampleGijinkokuProfile();
+    const body = new URLSearchParams({ profileJson: JSON.stringify(profile), licenseCategory: "gijinkoku", draftId: "" });
+    const saveRes = await fetch(`${ctx.baseUrl}/drafts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    });
+    assert.equal(saveRes.status, 200);
+
+    const drafts = await loadDrafts(ctx.draftsPath);
+    assert.equal(drafts.length, 1);
+    assert.equal(drafts[0].licenseCategory, "gijinkoku");
+
+    const listHtml = await (await fetch(`${ctx.baseUrl}/drafts`)).text();
+    assert.match(listHtml, /在留資格「技術・人文知識・国際業務」/);
+
+    const reopenHtml = await (await fetch(`${ctx.baseUrl}/drafts/${drafts[0].id}`)).text();
+    assert.match(reopenHtml, /在留資格「技術・人文知識・国際業務」 申請者情報インテイク/);
+    assert.match(reopenHtml, new RegExp(`"applicantName":"${profile.applicantName}"`));
   } finally {
     await ctx.close();
   }

@@ -65,6 +65,10 @@ import { evaluateKeieiJikoShinsaReadiness, formatKeieiJikoShinsaReport } from ".
 import { writeKeieikiboHyoukaDocx } from "../licenses/keiei-jiko-shinsa/documents/keieikiboHyouka.js";
 import { writeKeieijoukyouBunsekiDocx } from "../licenses/keiei-jiko-shinsa/documents/keieijoukyouBunseki.js";
 import { writeChecklistDocx as writeKeieiJikoShinsaChecklistDocx } from "../licenses/keiei-jiko-shinsa/documents/checklist.js";
+import { evaluateGijinkokuEligibility, formatGijinkokuEligibilityReport } from "../licenses/gijinkoku/eligibility/engine.js";
+import { writeNinteiShinseishoDocx } from "../licenses/gijinkoku/documents/ninteiShinseisho.js";
+import { writeHenkoShinseishoDocx } from "../licenses/gijinkoku/documents/henkoShinseisho.js";
+import { writeChecklistDocx as writeGijinkokuChecklistDocx } from "../licenses/gijinkoku/documents/checklist.js";
 import { loadClients, DEFAULT_CLIENTS_PATH } from "../core/reminders/clientStore.js";
 import {
   buildReminderDigest,
@@ -81,6 +85,7 @@ import { renderInshokutenEigyoFormPage } from "./inshokutenEigyoFormPage.js";
 import { renderSanpaiFormPage } from "./sanpaiFormPage.js";
 import { renderMinpakuFormPage } from "./minpakuFormPage.js";
 import { renderKeieiJikoShinsaFormPage } from "./keieiJikoShinsaFormPage.js";
+import { renderGijinkokuFormPage } from "./gijinkokuFormPage.js";
 import { renderResultPage } from "./resultPage.js";
 import { renderReminderPage } from "./reminderPage.js";
 import { renderDraftsPage } from "./draftsPage.js";
@@ -192,6 +197,29 @@ const KEIEI_JIKO_SHINSA_DOCUMENT_TARGETS = [
     write: (_profile, outPath) => writeKeieiJikoShinsaChecklistDocx(outPath),
   },
 ];
+
+/**
+ * 技人国の様式生成モジュールの一覧（DOCUMENT_TARGETS参照。#294）。
+ * 申請書は、`currentStatusOfResidence`があれば在留資格変更許可申請書（入管法20条）、
+ * 無ければ在留資格認定証明書交付申請書（入管法7条の2）を出す（eligibility/types.js参照）。
+ * チェックリストは所属機関カテゴリーだけを使う。
+ * @param {import('../licenses/gijinkoku/eligibility/types.js').GijinkokuApplicantProfile} profile
+ */
+function gijinkokuDocumentTargets(profile) {
+  const shinseisho =
+    profile.currentStatusOfResidence === undefined
+      ? { label: "在留資格認定証明書交付申請書", filename: "nintei-shinseisho.docx", write: writeNinteiShinseishoDocx }
+      : { label: "在留資格変更許可申請書", filename: "henko-shinseisho.docx", write: writeHenkoShinseishoDocx };
+  return [
+    shinseisho,
+    {
+      label: "所属機関カテゴリー別 添付書類チェックリスト",
+      filename: "checklist.docx",
+      /** @param {import('../licenses/gijinkoku/eligibility/types.js').GijinkokuApplicantProfile} p @param {string} outPath */
+      write: (p, outPath) => writeGijinkokuChecklistDocx(p.companyCategory, outPath),
+    },
+  ];
+}
 
 /**
  * 様式の一覧の末尾に「申請先・手数料の案内（地域）」のdocxを足す（docs/adr/0022-kawagoe-jurisdiction.md）。
@@ -393,6 +421,7 @@ function renderDraftFormPage(licenseCategory, options) {
   if (licenseCategory === "sanpai") return renderSanpaiFormPage(anyOptions);
   if (licenseCategory === "minpaku") return renderMinpakuFormPage(anyOptions);
   if (licenseCategory === "keiei-jiko-shinsa") return renderKeieiJikoShinsaFormPage(anyOptions);
+  if (licenseCategory === "gijinkoku") return renderGijinkokuFormPage(anyOptions);
   return renderFormPage(anyOptions);
 }
 
@@ -776,6 +805,48 @@ export function createServer({
             sessionId,
             judgmentLabels: { ok: "○ 準備が整っています（申請準備を進められます）", ng: "× 未充足の項目があります" },
             formPath: "/keiei-jiko-shinsa",
+          })
+        );
+        return;
+      }
+
+      if (req.method === "GET" && url === "/gijinkoku") {
+        respondHtml(res, 200, renderGijinkokuFormPage());
+        return;
+      }
+
+      if (req.method === "POST" && url === "/gijinkoku/submit") {
+        const bodyText = await readRequestBody(req);
+        const params = new URLSearchParams(bodyText);
+        const profileJson = params.get("profileJson");
+        if (!profileJson) {
+          throw new Error("profileJson が送信されていません（フォームのJavaScriptが動作していない可能性があります）");
+        }
+        /** @type {import('../licenses/gijinkoku/eligibility/types.js').GijinkokuApplicantProfile} */
+        const profile = JSON.parse(profileJson);
+        // 報酬要件は2つの年収の比較のため、未入力のまま判定すると合否が曖昧になる。判定せずに入力を求める。
+        if (!Number.isFinite(profile.hoshu?.offeredSalaryAnnual) || !Number.isFinite(profile.hoshu?.comparableJapaneseSalaryAnnual)) {
+          throw new Error("報酬（提示する年収・日本人の年収水準）が未入力です");
+        }
+
+        const result = evaluateGijinkokuEligibility(profile);
+        const report = appendJurisdictionGuide(formatGijinkokuEligibilityReport(profile, result), "gijinkoku");
+
+        const sessionId = crypto.randomUUID();
+        const sessionDir = path.join(outDir, sessionId);
+        const files = await generateAllDocuments(withJurisdictionGuide("gijinkoku", gijinkokuDocumentTargets(profile)), profile, sessionDir);
+
+        respondHtml(
+          res,
+          200,
+          renderResultPage({
+            profile,
+            result,
+            report,
+            files,
+            sessionId,
+            judgmentLabels: { ok: "○ 要件を充足（申請準備を進められます）", ng: "× 未充足の要件があります" },
+            formPath: "/gijinkoku",
           })
         );
         return;

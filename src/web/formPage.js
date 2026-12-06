@@ -59,6 +59,7 @@ export function renderFormPage(options = {}) {
     ・ <a href="/sanpai">→ 産業廃棄物収集運搬業許可のインテイクフォームへ</a>
     ・ <a href="/minpaku">→ 住宅宿泊事業（民泊）届出のインテイクフォームへ</a>
     ・ <a href="/keiei-jiko-shinsa">→ 経営事項審査（経審）のインテイクフォームへ</a>
+    ・ <a href="/gijinkoku">→ 在留資格「技術・人文知識・国際業務」のインテイクフォームへ</a>
   </p>
 </header>
 ${errorBlock}
