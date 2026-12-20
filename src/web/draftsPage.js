@@ -15,6 +15,7 @@ const LICENSE_CATEGORY_LABELS = {
   minpaku: "住宅宿泊事業（民泊）届出",
   "keiei-jiko-shinsa": "経営事項審査（経審）",
   gijinkoku: "在留資格「技術・人文知識・国際業務」",
+  "tokutei-ginou": "在留資格「特定技能」（1号）",
 };
 
 /**

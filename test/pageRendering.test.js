@@ -19,6 +19,8 @@ import { renderMinpakuFormPage } from "../src/web/minpakuFormPage.js";
 import { renderKeieiJikoShinsaFormPage } from "../src/web/keieiJikoShinsaFormPage.js";
 import { renderGijinkokuFormPage } from "../src/web/gijinkokuFormPage.js";
 import { GIJINKOKU_SCREENING_NOTICE } from "../src/licenses/gijinkoku/eligibility/disclaimer.js";
+import { renderTokuteiGinouFormPage } from "../src/web/tokuteiGinouFormPage.js";
+import { TOKUTEI_GINOU_SCREENING_NOTICE } from "../src/licenses/tokutei-ginou/eligibility/disclaimer.js";
 import { REMINDER_RANGES } from "../src/core/reminders/digest.js";
 
 test("renderFormPage: errorを指定するとエラーメッセージ用のブロックを表示する", () => {
@@ -256,6 +258,41 @@ test("renderGijinkokuFormPage: 入力欄はGijinkokuApplicantProfileの項目と
     "currentZairyuKikanMatsuIso",
   ];
   for (const key of keys) assert.match(html, new RegExp(`id="${key}"`), key);
+});
+
+test("renderTokuteiGinouFormPage: 入力画面に特定技能専用の強調文言を表示する（NFR-T2・#295）", () => {
+  assert.ok(renderTokuteiGinouFormPage().includes(TOKUTEI_GINOU_SCREENING_NOTICE));
+});
+
+test("renderTokuteiGinouFormPage: errorに含まれるHTMLタグをエスケープする", () => {
+  const html = renderTokuteiGinouFormPage({ error: "<b>x</b>" });
+  assert.doesNotMatch(html, /<b>x<\/b>/);
+  assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/);
+});
+
+test("renderTokuteiGinouFormPage: 下書きのprofile内の</script>はエスケープされ、スクリプトを閉じない", () => {
+  const html = renderTokuteiGinouFormPage({ profile: /** @type {any} */ ({ applicantName: "</script><b>x</b>" }) });
+  assert.doesNotMatch(html, /<\/script><b>x<\/b>/);
+});
+
+test("renderTokuteiGinouFormPage: 入力欄はTokuteiGinouApplicantProfileの項目と一致する（ADR-0002）", async () => {
+  const { buildSampleTokuteiGinouProfile } = await import("../scripts/sampleTokuteiGinouProfile.js");
+  const html = renderTokuteiGinouFormPage();
+  const p = buildSampleTokuteiGinouProfile();
+  const keys = [
+    ...Object.keys(p).filter((k) => typeof (/** @type {any} */ (p))[k] !== "object"),
+    ...Object.keys(p.ginouShiken).filter((k) => k !== "fieldKey"),
+    ...Object.keys(p.nihongoNouryoku),
+    ...Object.keys(p.shozokuKikanKijun),
+    ...Object.keys(p.shienTaisei).filter((k) => k !== "mandatorySupportItemsCovered"),
+    "fieldKey",
+    "isSameWorkCategoryAsGinouJisshu",
+    "registeredSupportOrgName",
+    "currentStatusOfResidence",
+    "currentZairyuKikanMatsuIso",
+  ];
+  for (const key of keys) assert.match(html, new RegExp(`id="${key}"`), key);
+  for (let i = 0; i < 10; i++) assert.match(html, new RegExp(`id="mandatory${i}"`));
 });
 
 // #206: renderResultPage のラベル差替え・エスケープ・リンク生成

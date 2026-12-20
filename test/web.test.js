@@ -16,6 +16,8 @@ import { buildSampleSanpaiProfile } from "../scripts/sampleSanpaiProfile.js";
 import { buildSampleMinpakuProfile } from "../scripts/sampleMinpakuProfile.js";
 import { buildSampleKeieiJikoShinsaProfile, buildSampleClientWithConstruction } from "../scripts/sampleKeieiJikoShinsaProfile.js";
 import { buildSampleGijinkokuProfile } from "../scripts/sampleGijinkokuProfile.js";
+import { buildSampleTokuteiGinouProfile } from "../scripts/sampleTokuteiGinouProfile.js";
+import { TOKUTEI_GINOU_SCREENING_NOTICE } from "../src/licenses/tokutei-ginou/eligibility/disclaimer.js";
 import { GIJINKOKU_SCREENING_NOTICE } from "../src/licenses/gijinkoku/eligibility/disclaimer.js";
 import { saveClients } from "../src/core/reminders/clientStore.js";
 import { upsertDraft, loadDrafts } from "../src/web/draftStore.js";
@@ -744,6 +746,137 @@ test("POST /drafts: licenseCategory=gijinkokuで保存すると技人国とし�
 
     const reopenHtml = await (await fetch(`${ctx.baseUrl}/drafts/${drafts[0].id}`)).text();
     assert.match(reopenHtml, /在留資格「技術・人文知識・国際業務」 申請者情報インテイク/);
+    assert.match(reopenHtml, new RegExp(`"applicantName":"${profile.applicantName}"`));
+  } finally {
+    await ctx.close();
+  }
+});
+
+async function postTokuteiGinou(ctx, profile) {
+  const body = new URLSearchParams({ profileJson: JSON.stringify(profile) });
+  return fetch(`${ctx.baseUrl}/tokutei-ginou/submit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+  });
+}
+
+test("GET /tokutei-ginou は特定技能インテイクフォームを返し、強調文言を表示する（#295）", async () => {
+  const ctx = await startTestServer();
+  try {
+    const res = await fetch(`${ctx.baseUrl}/tokutei-ginou`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /在留資格「特定技能」（1号） 申請者情報インテイク/);
+    assert.match(html, /id="tokuteiGinouForm"/);
+    assert.match(html, /name="licenseCategory" value="tokutei-ginou"/);
+    assert.match(html, /登録行政書士/);
+    assert.ok(html.includes(TOKUTEI_GINOU_SCREENING_NOTICE));
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /tokutei-ginou/submit は判定結果と書類リンクを返し、入力・結果・生成docxのすべてに強調文言が入る（#295）", async () => {
+  const ctx = await startTestServer();
+  try {
+    const res = await postTokuteiGinou(ctx, buildSampleTokuteiGinouProfile());
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /要件判定結果/);
+    assert.match(html, /○ 要件を充足/);
+    assert.ok(html.includes(TOKUTEI_GINOU_SCREENING_NOTICE));
+    assert.match(html, /\/download\/[^"]+\/nintei-shinseisho\.docx/);
+    assert.doesNotMatch(html, /henko-shinseisho\.docx/);
+    assert.match(html, /\/download\/[^"]+\/shien-keikakusho\.docx/);
+    assert.match(html, /\/download\/[^"]+\/checklist\.docx/);
+    assert.match(html, /href="\/tokutei-ginou"/);
+
+    const sessions = await fs.readdir(ctx.outDir);
+    assert.equal(sessions.length, 1);
+    const dir = path.join(ctx.outDir, sessions[0]);
+    for (const name of ["nintei-shinseisho.docx", "shien-keikakusho.docx", "checklist.docx"]) {
+      const xml = readDocxDocumentXml(await fs.readFile(path.join(dir, name)));
+      assert.ok(xml.includes(TOKUTEI_GINOU_SCREENING_NOTICE), `${name} に強調文言が無い`);
+    }
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /tokutei-ginou/submit: 現に有する在留資格があれば在留資格変更許可申請書を出す（入管法20条・#295）", async () => {
+  const ctx = await startTestServer();
+  try {
+    const profile = buildSampleTokuteiGinouProfile();
+    profile.currentStatusOfResidence = "技能実習";
+    const html = await (await postTokuteiGinou(ctx, profile)).text();
+    assert.match(html, /henko-shinseisho\.docx/);
+    assert.doesNotMatch(html, /nintei-shinseisho\.docx/);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /tokutei-ginou/submit の結果は評価エンジンと一致する（技能試験に不合格）", async () => {
+  const ctx = await startTestServer();
+  try {
+    const profile = buildSampleTokuteiGinouProfile();
+    profile.ginouShiken.hasPassedSkillTest = false;
+    const html = await (await postTokuteiGinou(ctx, profile)).text();
+    assert.match(html, /× 未充足の要件があります/);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /tokutei-ginou/submit: 報酬が未入力なら判定せず400を返す", async () => {
+  const ctx = await startTestServer();
+  try {
+    const profile = /** @type {any} */ (buildSampleTokuteiGinouProfile());
+    delete profile.shozokuKikanKijun.offeredSalaryAnnual;
+    const res = await postTokuteiGinou(ctx, profile);
+    assert.equal(res.status, 400);
+    assert.match(await res.text(), /報酬/);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /tokutei-ginou/submit で profileJson が無ければ400を返す", async () => {
+  const ctx = await startTestServer();
+  try {
+    const res = await fetch(`${ctx.baseUrl}/tokutei-ginou/submit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "",
+    });
+    assert.equal(res.status, 400);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /drafts: licenseCategory=tokutei-ginouで保存すると特定技能として記録され、続きから入力すると特定技能フォームが開く（#295）", async () => {
+  const ctx = await startTestServer();
+  try {
+    const profile = buildSampleTokuteiGinouProfile();
+    const body = new URLSearchParams({ profileJson: JSON.stringify(profile), licenseCategory: "tokutei-ginou", draftId: "" });
+    const saveRes = await fetch(`${ctx.baseUrl}/drafts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    });
+    assert.equal(saveRes.status, 200);
+
+    const drafts = await loadDrafts(ctx.draftsPath);
+    assert.equal(drafts.length, 1);
+    assert.equal(drafts[0].licenseCategory, "tokutei-ginou");
+
+    const listHtml = await (await fetch(`${ctx.baseUrl}/drafts`)).text();
+    assert.match(listHtml, /在留資格「特定技能」（1号）/);
+
+    const reopenHtml = await (await fetch(`${ctx.baseUrl}/drafts/${drafts[0].id}`)).text();
+    assert.match(reopenHtml, /在留資格「特定技能」（1号） 申請者情報インテイク/);
     assert.match(reopenHtml, new RegExp(`"applicantName":"${profile.applicantName}"`));
   } finally {
     await ctx.close();

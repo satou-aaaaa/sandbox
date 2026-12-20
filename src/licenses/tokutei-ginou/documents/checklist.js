@@ -10,6 +10,7 @@
  */
 import { Document } from "docx";
 import { A4_PAGE_PROPERTIES, buildTitleHeading, buildDisclaimerParagraph, buildBulletList, writeDocxFile } from "../../../core/documents/common.js";
+import { TOKUTEI_GINOU_SCREENING_NOTICE } from "../eligibility/disclaimer.js";
 import { getField } from "../eligibility/fieldRegistry.js";
 
 /** 全分野共通の基本添付書類（概要。必ず最新の公式資料で確認すること）。 */
@@ -55,7 +56,7 @@ export function buildChecklistDocument(fieldKey) {
         children: [
           buildTitleHeading(`特定産業分野別 添付書類チェックリスト${field ? `（${field.fieldLabel}分野）` : ""}`),
           buildDisclaimerParagraph(),
-          ...buildBulletList("重要な注意事項", [VERIFICATION_WARNING], { warning: true }),
+          ...buildBulletList("重要な注意事項", [TOKUTEI_GINOU_SCREENING_NOTICE, VERIFICATION_WARNING], { warning: true }),
           ...(field
             ? buildBulletList("必要な添付書類（参考）", documents)
             : buildBulletList("確認事項", ["特定産業分野が未確定のため、書類一覧を表示できません"], { warning: true })),
