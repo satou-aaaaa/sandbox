@@ -69,6 +69,11 @@ import { evaluateGijinkokuEligibility, formatGijinkokuEligibilityReport } from "
 import { writeNinteiShinseishoDocx } from "../licenses/gijinkoku/documents/ninteiShinseisho.js";
 import { writeHenkoShinseishoDocx } from "../licenses/gijinkoku/documents/henkoShinseisho.js";
 import { writeChecklistDocx as writeGijinkokuChecklistDocx } from "../licenses/gijinkoku/documents/checklist.js";
+import { evaluateTokuteiGinouEligibility, formatTokuteiGinouEligibilityReport } from "../licenses/tokutei-ginou/eligibility/engine.js";
+import { writeNinteiShinseishoDocx as writeTokuteiNinteiShinseishoDocx } from "../licenses/tokutei-ginou/documents/ninteiShinseisho.js";
+import { writeHenkoShinseishoDocx as writeTokuteiHenkoShinseishoDocx } from "../licenses/tokutei-ginou/documents/henkoShinseisho.js";
+import { writeShienKeikakushoDocx } from "../licenses/tokutei-ginou/documents/shienKeikakusho.js";
+import { writeChecklistDocx as writeTokuteiChecklistDocx } from "../licenses/tokutei-ginou/documents/checklist.js";
 import { loadClients, DEFAULT_CLIENTS_PATH } from "../core/reminders/clientStore.js";
 import {
   buildReminderDigest,
@@ -86,6 +91,7 @@ import { renderSanpaiFormPage } from "./sanpaiFormPage.js";
 import { renderMinpakuFormPage } from "./minpakuFormPage.js";
 import { renderKeieiJikoShinsaFormPage } from "./keieiJikoShinsaFormPage.js";
 import { renderGijinkokuFormPage } from "./gijinkokuFormPage.js";
+import { renderTokuteiGinouFormPage } from "./tokuteiGinouFormPage.js";
 import { renderResultPage } from "./resultPage.js";
 import { renderReminderPage } from "./reminderPage.js";
 import { renderDraftsPage } from "./draftsPage.js";
@@ -217,6 +223,35 @@ function gijinkokuDocumentTargets(profile) {
       filename: "checklist.docx",
       /** @param {import('../licenses/gijinkoku/eligibility/types.js').GijinkokuApplicantProfile} p @param {string} outPath */
       write: (p, outPath) => writeGijinkokuChecklistDocx(p.companyCategory, outPath),
+    },
+  ];
+}
+
+/**
+ * 特定技能の様式生成モジュールの一覧（DOCUMENT_TARGETS参照。#295）。
+ * 申請書は、`currentStatusOfResidence`があれば在留資格変更許可申請書（入管法20条）、
+ * 無ければ在留資格認定証明書交付申請書（入管法7条の2）を出す（eligibility/types.js参照）。
+ * 支援計画書は`shienTaisei`、チェックリストは特定産業分野だけを使う。
+ * @param {import('../licenses/tokutei-ginou/eligibility/types.js').TokuteiGinouApplicantProfile} profile
+ */
+function tokuteiGinouDocumentTargets(profile) {
+  const shinseisho =
+    profile.currentStatusOfResidence === undefined
+      ? { label: "在留資格認定証明書交付申請書", filename: "nintei-shinseisho.docx", write: writeTokuteiNinteiShinseishoDocx }
+      : { label: "在留資格変更許可申請書", filename: "henko-shinseisho.docx", write: writeTokuteiHenkoShinseishoDocx };
+  return [
+    shinseisho,
+    {
+      label: "1号特定技能外国人支援計画書",
+      filename: "shien-keikakusho.docx",
+      /** @param {import('../licenses/tokutei-ginou/eligibility/types.js').TokuteiGinouApplicantProfile} p @param {string} outPath */
+      write: (p, outPath) => writeShienKeikakushoDocx(p.shienTaisei, outPath),
+    },
+    {
+      label: "特定産業分野別 添付書類チェックリスト",
+      filename: "checklist.docx",
+      /** @param {import('../licenses/tokutei-ginou/eligibility/types.js').TokuteiGinouApplicantProfile} p @param {string} outPath */
+      write: (p, outPath) => writeTokuteiChecklistDocx(p.ginouShiken.fieldKey, outPath),
     },
   ];
 }
@@ -422,6 +457,7 @@ function renderDraftFormPage(licenseCategory, options) {
   if (licenseCategory === "minpaku") return renderMinpakuFormPage(anyOptions);
   if (licenseCategory === "keiei-jiko-shinsa") return renderKeieiJikoShinsaFormPage(anyOptions);
   if (licenseCategory === "gijinkoku") return renderGijinkokuFormPage(anyOptions);
+  if (licenseCategory === "tokutei-ginou") return renderTokuteiGinouFormPage(anyOptions);
   return renderFormPage(anyOptions);
 }
 
@@ -847,6 +883,52 @@ export function createServer({
             sessionId,
             judgmentLabels: { ok: "○ 要件を充足（申請準備を進められます）", ng: "× 未充足の要件があります" },
             formPath: "/gijinkoku",
+          })
+        );
+        return;
+      }
+
+      if (req.method === "GET" && url === "/tokutei-ginou") {
+        respondHtml(res, 200, renderTokuteiGinouFormPage());
+        return;
+      }
+
+      if (req.method === "POST" && url === "/tokutei-ginou/submit") {
+        const bodyText = await readRequestBody(req);
+        const params = new URLSearchParams(bodyText);
+        const profileJson = params.get("profileJson");
+        if (!profileJson) {
+          throw new Error("profileJson が送信されていません（フォームのJavaScriptが動作していない可能性があります）");
+        }
+        /** @type {import('../licenses/tokutei-ginou/eligibility/types.js').TokuteiGinouApplicantProfile} */
+        const profile = JSON.parse(profileJson);
+        // 報酬要件は2つの年収の比較のため、未入力のまま判定すると合否が曖昧になる。判定せずに入力を求める。
+        const kijun = profile.shozokuKikanKijun;
+        if (!Number.isFinite(kijun?.offeredSalaryAnnual) || !Number.isFinite(kijun?.comparableJapaneseSalaryAnnual)) {
+          throw new Error("報酬（提示する年収・日本人の年収水準）が未入力です");
+        }
+        if (!profile.ginouShiken?.fieldKey || !profile.nihongoNouryoku || !profile.shienTaisei) {
+          throw new Error("特定産業分野・日本語能力水準・支援体制の入力が不足しています");
+        }
+
+        const result = evaluateTokuteiGinouEligibility(profile);
+        const report = appendJurisdictionGuide(formatTokuteiGinouEligibilityReport(profile, result), "tokutei-ginou");
+
+        const sessionId = crypto.randomUUID();
+        const sessionDir = path.join(outDir, sessionId);
+        const files = await generateAllDocuments(withJurisdictionGuide("tokutei-ginou", tokuteiGinouDocumentTargets(profile)), profile, sessionDir);
+
+        respondHtml(
+          res,
+          200,
+          renderResultPage({
+            profile,
+            result,
+            report,
+            files,
+            sessionId,
+            judgmentLabels: { ok: "○ 要件を充足（申請準備を進められます）", ng: "× 未充足の要件があります" },
+            formPath: "/tokutei-ginou",
           })
         );
         return;

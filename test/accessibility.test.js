@@ -45,6 +45,7 @@ import { renderSanpaiFormPage } from "../src/web/sanpaiFormPage.js";
 import { renderMinpakuFormPage } from "../src/web/minpakuFormPage.js";
 import { renderKeieiJikoShinsaFormPage } from "../src/web/keieiJikoShinsaFormPage.js";
 import { renderGijinkokuFormPage } from "../src/web/gijinkokuFormPage.js";
+import { renderTokuteiGinouFormPage } from "../src/web/tokuteiGinouFormPage.js";
 import { renderResultPage } from "../src/web/resultPage.js";
 import { renderReminderPage } from "../src/web/reminderPage.js";
 import { renderDraftsPage } from "../src/web/draftsPage.js";
@@ -162,6 +163,11 @@ test("renderKeieiJikoShinsaFormPage: アクセシビリティ違反が無い（�
 
 test("renderGijinkokuFormPage: アクセシビリティ違反が無い（技術・人文知識・国際業務インテイクフォーム。初期状態）", async () => {
   const results = await runAxe(renderGijinkokuFormPage());
+  assert.equal(results.violations.length, 0, formatViolations(results));
+});
+
+test("renderTokuteiGinouFormPage: アクセシビリティ違反が無い（特定技能インテイクフォーム。初期状態）", async () => {
+  const results = await runAxe(renderTokuteiGinouFormPage());
   assert.equal(results.violations.length, 0, formatViolations(results));
 });
 

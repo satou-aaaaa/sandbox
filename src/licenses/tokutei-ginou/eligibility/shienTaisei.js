@@ -13,7 +13,7 @@
  * - 特定技能雇用契約及び一号特定技能外国人支援計画の基準等を定める省令 第3条（一号特定技能外国人支援計画）: https://laws.e-gov.go.jp/law/431M60000010005
  */
 
-const MANDATORY_SUPPORT_LABELS = [
+export const MANDATORY_SUPPORT_LABELS = [
   "事前ガイダンスの提供",
   "出入国時の送迎",
   "住居確保・生活契約支援",
