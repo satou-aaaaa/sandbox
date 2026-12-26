@@ -1,7 +1,7 @@
 # エージェント実行用の隔離イメージ（agent/run.mjs が `docker run` で使う）。
 # 作業ツリー（/workspace）だけをマウントし、GitHub認証情報・ホストのHOMEは含めない。
 # 実行時の制限（--read-only / --cap-drop ALL 等）は policy.js の buildDockerArgs を参照。
-FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 
 # Stryker（ミューテーション検査。#116）が `ps` でプロセスを管理するため、procps が必要（slimイメージには無い）
 RUN apt-get update && apt-get install -y --no-install-recommends procps && rm -rf /var/lib/apt/lists/*
